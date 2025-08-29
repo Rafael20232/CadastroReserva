@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Reservas - Mapa de Cadeiras</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='firula.css') }}">
+    <style>
+        .seat {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .seat:hover {
+            transform: scale(1.1);
+        }
+
+        .seat-available {
+            background-color: #f9fafb;
+            border: 2px solid #e5e7eb;
+        }
+
+        .seat-available:hover {
+            background-color: #0891b2;
+            border-color: #0891b2;
+            color: white;
+        }
+
+        .seat-reserved {
+            background-color: #10b981;
+            border: 2px solid #059669;
+            color: white;
+        }
+
+        .modal {
+            backdrop-filter: blur(4px);
+        }
+    </style>
+</head>
+<body class="bg-background text-foreground min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-foreground mb-2">Sistema de Reservas</h1>
+            <p class="text-muted-foreground text-lg">Selecione uma cadeira para fazer sua reserva</p>
+        </header>
+
+        <div class="flex justify-center gap-8 mb-8">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-lg bg-secondary border-2 border-border"></div>
+                <span class="text-sm font-medium">Disponível</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-lg bg-green-500 border-2 border-green-600"></div>
+                <span class="text-sm font-medium">Reservada</span>
+            </div>
+        </div>
+
+        <div class="max-w-4xl mx-auto">
+            <div class="grid grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-3 justify-items-center" id="seatMap">
+                <!-- Gerado pelo JavaScript -->
+            </div>
+        </div>
+
+        <div class="mt-8 max-w-md mx-auto">
+            <div class="bg-card rounded-lg p-6 border border-border">
+                <h3 class="text-lg font-semibold mb-4 text-center">Estatísticas</h3>
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div>
+                        <div class="text-2xl font-bold text-primary" id="availableCount">31</div>
+                        <div class="text-sm text-muted-foreground">Disponíveis</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-green-500" id="reservedCount">0</div>
+                        <div class="text-sm text-muted-foreground">Reservadas</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reservationModal"
+        class="fixed inset-0 bg-black bg-opacity-50 modal hidden items-center justify-center z-50">
+        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4 border border-border">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold">Nova Reserva - Cadeira <span id="selectedSeatNumber"></span></h2>
+                <button onclick="closeModal()" class="text-muted-foreground hover:text-foreground">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="reservationForm" class="space-y-4">
+                <div>
+                    <label for="customerName" class="block text-sm font-medium mb-1">Nome Completo</label>
+                    <input type="text" id="customerName" required
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-input focus:outline-none focus:ring-2 focus:ring-ring">
+                </div>
+
+                <div>
+                    <label for="customerEmail" class="block text-sm font-medium mb-1">Email</label>
+                    <input type="email" id="customerEmail" required
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-input focus:outline-none focus:ring-2 focus:ring-ring">
+                </div>
+
+                <div>
+                    <label for="reservationDate" class="block text-sm font-medium mb-1">Data da Reserva</label>
+                    <input type="date" id="reservationDate" required
+                        class="w-full px-3 py-2 border border-border rounded-lg bg-input focus:outline-none focus:ring-2 focus:ring-ring">
+                </div>
+
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()"
+                        class="flex-1 px-4 py-2 border border-border rounded-lg hover:bg-secondary transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="flex-1 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors">
+                        Confirmar Reserva
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="detailsModal" class="fixed inset-0 bg-black bg-opacity-50 modal hidden items-center justify-center z-50">
+        <div class="bg-popover rounded-lg p-6 w-full max-w-md mx-4 border border-border">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold">Detalhes da Reserva - Cadeira <span id="detailsSeatNumber"></span></h2>
+                <button onclick="closeDetailsModal()" class="text-muted-foreground hover:text-foreground">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12">
+                        </path>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="space-y-3">
+                <div>
+                    <span class="font-medium text-sm text-muted-foreground">Nome:</span>
+                    <p class="text-foreground" id="detailsName"></p>
+                </div>
+                <div>
+                    <span class="font-medium text-sm text-muted-foreground">Email:</span>
+                    <p class="text-foreground" id="detailsEmail"></p>
+                </div>
+                <div>
+                    <span class="font-medium text-sm text-muted-foreground">Data da Reserva:</span>
+                    <p class="text-foreground" id="detailsDate"></p>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-6">
+                <button onclick="closeDetailsModal()"
+                    class="flex-1 px-4 py-2 border border-border rounded-lg hover:bg-secondary transition-colors">
+                    Fechar
+                </button>
+                <button onclick="deleteReservation()"
+                    class="flex-1 px-4 py-2 bg-destructive text-destructive-foreground rounded-lg hover:bg-destructive/90 transition-colors">
+                    Excluir Reserva
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let reservations = {};
+        let currentSeat = null;
+        const TOTAL_SEATS = 31;
+
+        async function loadReservations() {
+            const res = await fetch('/api/reservas');
+            reservations = await res.json();
+            initializeSeatMap();
+        }
+
+        function initializeSeatMap() {
+            const seatMap = document.getElementById('seatMap');
+            seatMap.innerHTML = '';
+
+            for (let i = 0; i <= 30; i++) {
+                const seat = document.createElement('div');
+                const reserved = !!reservations[i];
+                seat.className = `seat w-12 h-12 rounded-lg flex items-center justify-center font-bold text-sm ${reserved ? 'seat-reserved' : 'seat-available'
+                    }`;
+                seat.textContent = i;
+                seat.onclick = () => handleSeatClick(i);
+                seatMap.appendChild(seat);
+            }
+
+            updateStatistics();
+        }
+
+        function handleSeatClick(seatNumber) {
+            currentSeat = seatNumber;
+            if (reservations[seatNumber]) {
+                showReservationDetails(seatNumber);
+            } else {
+                showReservationModal(seatNumber);
+            }
+        }
+
+        function showReservationModal(seatNumber) {
+            document.getElementById('selectedSeatNumber').textContent = seatNumber;
+            document.getElementById('reservationDate').value = new Date().toISOString().split('T')[0];
+            const modal = document.getElementById('reservationModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function showReservationDetails(seatNumber) {
+            const r = reservations[seatNumber];
+            document.getElementById('detailsSeatNumber').textContent = seatNumber;
+            document.getElementById('detailsName').textContent = r.nome || r.name || '';
+            document.getElementById('detailsEmail').textContent = r.email || '';
+            // r.data pode se chamar "data" no backend
+            const d = r.data || r.data_reserva;
+            document.getElementById('detailsDate').textContent = new Date(d).toLocaleDateString('pt-BR');
+            const modal = document.getElementById('detailsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('reservationModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('reservationForm').reset();
+        }
+
+        function closeDetailsModal() {
+            const modal = document.getElementById('detailsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('reservationForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const nome = document.getElementById('customerName').value;
+            const email = document.getElementById('customerEmail').value;
+            const data = document.getElementById('reservationDate').value;
+
+            const resp = await fetch('/api/reservar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cadeira: currentSeat, nome, email, data }),
+            });
+            const json = await resp.json();
+
+            if (json.success) {
+                await loadReservations();
+                closeModal();
+                alert(`Reserva confirmada para a cadeira ${currentSeat}!`);
+            } else {
+                alert('Essa cadeira já foi reservada. Atualizando mapa...');
+                await loadReservations();
+                closeModal();
+            }
+        });
+
+        async function deleteReservation() {
+            if (!confirm(`Tem certeza que deseja excluir a reserva da cadeira ${currentSeat}?`)) return;
+
+            await fetch(`/api/cancelar/${currentSeat}`, { method: 'DELETE' });
+            await loadReservations();
+            closeDetailsModal();
+            alert(`Reserva da cadeira ${currentSeat} excluída com sucesso!`);
+        }
+        window.deleteReservation = deleteReservation;
+
+        function updateStatistics() {
+            const reservedCount = Object.keys(reservations).length;
+            const availableCount = TOTAL_SEATS - reservedCount;
+
+            document.getElementById('availableCount').textContent = availableCount;
+            document.getElementById('reservedCount').textContent = reservedCount;
+        }
+
+        document.addEventListener('DOMContentLoaded', loadReservations);
+
+        document.getElementById('reservationModal').addEventListener('click', function (e) {
+            if (e.target === this) closeModal();
+        });
+        document.getElementById('detailsModal').addEventListener('click', function (e) {
+            if (e.target === this) closeDetailsModal();
+        });
+    </script>
+
+</body>
+
+</html>
